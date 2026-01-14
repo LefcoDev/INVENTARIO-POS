@@ -257,6 +257,7 @@ exports.getPurchaseStats = async (req, res) => {
 // ---------------------- Purchase Order suggestions & drafts ----------------------
 const PurchaseOrder = require('../models/PurchaseOrder');
 const PurchaseOrderAudit = require('../models/PurchaseOrderAudit');
+const socketEvents = require('../utils/socketEvents');
 
 // Sugerir POs simples: para productos con stock < minStock, sugerir qty = minStock*2 - stock
 exports.suggestPOs = async (req, res) => {
@@ -301,8 +302,19 @@ exports.createPODraft = async (req, res) => {
       total += unitCost * qty;
     }
 
-        const po = await PurchaseOrder.create({ supplier: supplier._id, items: poItems, total, notes, createdBy: req.user && req.user.userId });
-    res.status(201).json({ message: 'PO draft created', po });
+    const po = await PurchaseOrder.create({ 
+      supplier: supplier._id, 
+      items: poItems, 
+      total, 
+      notes, 
+      createdBy: req.user && req.user.userId 
+    });
+
+    // Emitir evento de socket
+    const populatedPO = await PurchaseOrder.findById(po._id).populate('supplier', 'name');
+    socketEvents.emitPurchaseOrderCreated(populatedPO);
+
+    res.status(201).json({ message: 'PO draft created', po: populatedPO });
   } catch (err) {
     console.error('Error creating PO draft', err);
     res.status(500).json({ message: 'Error creando PO', error: err.message });
@@ -382,7 +394,11 @@ exports.receivePOById = async (req, res) => {
 
     await po.save();
 
-    res.json({ message: 'PO reception processed', po });
+    // Emitir evento de socket
+    const populatedPO = await PurchaseOrder.findById(po._id).populate('supplier', 'name');
+    socketEvents.emitPurchaseOrderReceived(populatedPO);
+
+    res.json({ message: 'PO reception processed', po: populatedPO });
   } catch (err) {
     console.error('Error receiving PO', err);
     res.status(500).json({ message: 'Error al recibir PO', error: err.message });

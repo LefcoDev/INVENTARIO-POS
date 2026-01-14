@@ -99,6 +99,22 @@ export function SocketProvider({ children }) {
       setEvents(prev => [...prev, { type: 'sale:notification', data, timestamp: new Date() }]);
     });
 
+    socketInstance.on('sale:cancelled', (data) => {
+      console.log('❌ Venta cancelada:', data.sale?.ticketId);
+      toast.error(`Venta cancelada: ${data.sale?.ticketId}`);
+      setEvents(prev => [...prev, { type: 'sale:cancelled', data, timestamp: new Date() }]);
+      window.dispatchEvent(new CustomEvent('sale:cancelled', { detail: data }));
+    });
+
+    socketInstance.on('sale:cancellation-notification', (data) => {
+      console.log('🔔 Notificación de cancelación para admin:', data);
+      const user = JSON.parse(localStorage.getItem('user') || '{}');
+      if (user.role === 'admin') {
+        toast.error(`❌ Venta cancelada: ${data.ticketId} - ${data.reason}`, { duration: 5000 });
+      }
+      setEvents(prev => [...prev, { type: 'sale:cancellation-notification', data, timestamp: new Date() }]);
+    });
+
     // Eventos de caja
     socketInstance.on('cash-register:opened', (data) => {
       console.log('🏦 Caja abierta', data);
@@ -138,12 +154,21 @@ export function SocketProvider({ children }) {
       console.log('📋 Orden de compra creada');
       toast.success('Nueva orden de compra creada');
       setEvents(prev => [...prev, { type: 'purchase-order:created', data, timestamp: new Date() }]);
+      window.dispatchEvent(new CustomEvent('purchase-order:created', { detail: data }));
     });
 
     socketInstance.on('purchase-order:received', (data) => {
       console.log('📦 Orden de compra recibida');
       toast.success('Orden de compra recibida');
       setEvents(prev => [...prev, { type: 'purchase-order:received', data, timestamp: new Date() }]);
+      window.dispatchEvent(new CustomEvent('purchase-order:received', { detail: data }));
+    });
+
+    socketInstance.on('purchase-order:cancelled', (data) => {
+      console.log('❌ Orden de compra cancelada');
+      toast.error('Orden de compra cancelada');
+      setEvents(prev => [...prev, { type: 'purchase-order:cancelled', data, timestamp: new Date() }]);
+      window.dispatchEvent(new CustomEvent('purchase-order:cancelled', { detail: data }));
     });
 
     // Eventos de devoluciones

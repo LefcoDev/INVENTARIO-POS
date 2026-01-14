@@ -86,6 +86,16 @@ class SocketEvents {
       sale,
       timestamp: new Date()
     });
+    
+    // Notificar a admins
+    this.io.to('role:admin').emit('sale:cancellation-notification', {
+      saleId: sale._id,
+      ticketId: sale.ticketId,
+      total: sale.total,
+      reason: sale.cancellationReason,
+      timestamp: new Date()
+    });
+    
     logger.info('Evento sale:cancelled emitido', { saleId: sale._id });
   }
 
@@ -189,6 +199,40 @@ class SocketEvents {
       timestamp: new Date()
     });
     logger.info('Evento return:rejected emitido', { returnId: returnDoc._id });
+  }
+
+  // Eventos de órdenes de compra
+  emitPurchaseOrderCreated(purchaseOrder) {
+    if (!this.io) return;
+    this.io.to('role:admin').emit('purchase-order:created', {
+      purchaseOrder,
+      timestamp: new Date()
+    });
+    logger.info('Evento purchase-order:created emitido', { 
+      purchaseOrderId: purchaseOrder._id 
+    });
+  }
+
+  emitPurchaseOrderReceived(purchaseOrder) {
+    if (!this.io) return;
+    this.io.to('all').emit('purchase-order:received', {
+      purchaseOrder,
+      timestamp: new Date()
+    });
+    logger.info('Evento purchase-order:received emitido', { 
+      purchaseOrderId: purchaseOrder._id 
+    });
+  }
+
+  emitPurchaseOrderCancelled(purchaseOrder) {
+    if (!this.io) return;
+    this.io.to('role:admin').emit('purchase-order:cancelled', {
+      purchaseOrder,
+      timestamp: new Date()
+    });
+    logger.info('Evento purchase-order:cancelled emitido', { 
+      purchaseOrderId: purchaseOrder._id 
+    });
   }
 }
 

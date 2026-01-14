@@ -258,7 +258,8 @@ const getSaleByTicketId = async (req, res) => {
 // @access  Private (Admin)
 const voidSale = async (req, res) => {
   try {
-    const sale = await Sale.findById(req.params.id);
+    const { reason } = req.body;
+    const sale = await Sale.findById(req.params.id).populate('cashierId', 'fullName email');
 
     if (!sale) {
       return res.status(404).json({ message: 'Venta no encontrada' });
@@ -268,19 +269,44 @@ const voidSale = async (req, res) => {
       return res.status(400).json({ message: 'La venta ya está anulada' });
     }
 
-    // Devolver stock
+    if (!reason) {
+      return res.status(400).json({ message: 'Debe proporcionar una razón para la cancelación' });
+    }
+
+    // Devolver stock y crear movimientos
     for (const item of sale.items) {
-      await Product.findByIdAndUpdate(
-        item.productId,
-        { $inc: { stock: item.qty } }
-      );
+      const product = await Product.findById(item.productId);
+      if (product) {
+        const previousStock = product.stock;
+        product.stock += item.qty;
+        await product.save();
+
+        // Registrar movimiento de devolución por cancelación
+        await StockMovement.create({
+          product: product._id,
+          type: 'DEVOLUCION',
+          quantity: item.qty,
+          previousStock: previousStock,
+          newStock: product.stock,
+          reason: `Cancelación de venta ${sale.ticketId}: ${reason}`,
+          user: req.user.userId
+        });
+      }
     }
 
     sale.status = 'ANULADA';
+    sale.cancellationReason = reason;
+    sale.cancelledBy = req.user.userId;
+    sale.cancelledAt = new Date();
     await sale.save();
 
-    res.json({ message: 'Venta anulada exitosamente', sale });
+    // Emitir evento de socket
+    const populatedSale = await Sale.findById(sale._id).populate('cashierId', 'fullName email');
+    socketEvents.emitSaleCancelled(populatedSale);
+
+    res.json({ message: 'Venta anulada exitosamente', sale: populatedSale });
   } catch (error) {
+    logger.error('Error al anular venta', { error: error.message });
     res.status(500).json({ message: 'Error al anular venta', error: error.message });
   }
 };

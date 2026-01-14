@@ -104,7 +104,7 @@ const SaleSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['COMPLETED', 'RETURNED', 'PARTIALLY_RETURNED'],
+    enum: ['COMPLETED', 'RETURNED', 'PARTIALLY_RETURNED', 'ANULADA'],
     default: 'COMPLETED'
   },
   returnedAmount: {
@@ -114,6 +114,19 @@ const SaleSchema = new mongoose.Schema({
   hasReturns: {
     type: Boolean,
     default: false
+  },
+  cancellationReason: {
+    type: String,
+    default: null
+  },
+  cancelledBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null
+  },
+  cancelledAt: {
+    type: Date,
+    default: null
   }
 }, {
   timestamps: true
