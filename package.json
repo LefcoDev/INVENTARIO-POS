@@ -1,0 +1,23 @@
+{
+  "name": "pos-sistema-chile",
+  "version": "1.0.0",
+  "description": "Sistema POS e Inventario completo para PYMES en Chile",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently \"npm run backend\" \"npm run frontend-wait\" \"npm run electron-wait\"",
+    "backend": "cd backend && npm run dev",
+    "frontend": "cd frontend && npm run dev",
+    "frontend-wait": "wait-on http://localhost:5000 && npm run frontend",
+    "electron-wait": "wait-on http://localhost:5173 && cd frontend && npx cross-env NODE_ENV=development electron .",
+    "install-all": "npm install && cd backend && npm install && cd ../frontend && npm install",
+    "setup": "cd backend && npm run setup:admin && npm run setup:categories"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2",
+    "cross-env": "^7.0.3",
+    "wait-on": "^7.2.0"
+  },
+  "keywords": ["pos", "inventario", "chile", "electron"],
+  "author": "",
+  "license": "ISC"
+}
