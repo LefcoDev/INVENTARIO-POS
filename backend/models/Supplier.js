@@ -2,6 +2,12 @@ const mongoose = require('mongoose');
 const { validarRut } = require('../utils/rutValidator');
 
 const supplierSchema = new mongoose.Schema({
+  tenantId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Tenant',
+    required: true,
+    index: true
+  },
   name: {
     type: String,
     required: [true, 'El nombre del proveedor es obligatorio'],

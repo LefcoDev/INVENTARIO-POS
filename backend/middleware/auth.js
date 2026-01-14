@@ -15,7 +15,8 @@ const protect = async (req, res, next) => {
       req.user = {
         userId: decoded.userId,
         email: decoded.email,
-        role: decoded.role
+        role: decoded.role,
+        tenantId: decoded.tenantId || null
       };
 
       next();
@@ -41,4 +42,33 @@ const protect = async (req, res, next) => {
   }
 };
 
-module.exports = { protect };
+// Middleware para validar roles
+// Acepta array de roles permitidos
+const validateRole = (...allowedRoles) => {
+  return (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({ 
+        message: 'No autorizado, autenticación requerida' 
+      });
+    }
+
+    // Superadmin tiene acceso a todo
+    if (req.user.role === 'superadmin') {
+      return next();
+    }
+
+    // Verificar si el rol del usuario está en la lista de roles permitidos
+    if (!allowedRoles.includes(req.user.role)) {
+      return res.status(403).json({ 
+        message: 'Acceso denegado. Permisos insuficientes.',
+        requiredRoles: allowedRoles,
+        userRole: req.user.role
+      });
+    }
+
+    next();
+  };
+};
+
+module.exports = { protect, validateRole };
+

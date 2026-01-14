@@ -30,7 +30,7 @@ const createCategory = async (req, res) => {
       return res.status(400).json({ message: 'La categoría ya existe' });
     }
 
-    const category = await Category.create({ name, description });
+    const category = await Category.create({ name, description, tenantId: req.user.tenantId });
 
     // Emitir evento de socket
     socketEvents.emitCategoryCreated(category);

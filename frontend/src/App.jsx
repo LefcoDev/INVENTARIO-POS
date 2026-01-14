@@ -3,6 +3,7 @@ import { Toaster } from 'react-hot-toast';
 import { lazy, Suspense } from 'react';
 import { Loader2 } from 'lucide-react';
 import PrivateRoute from './components/PrivateRoute';
+import PanelRoute from './components/PanelRoute';
 import AdminRoute from './components/AdminRoute';
 import ConfirmDialog from './components/common/ConfirmDialog';
 import OfflineBanner from './components/common/OfflineBanner';
@@ -21,6 +22,8 @@ const Returns = lazy(() => import('./pages/Returns'));
 const Suppliers = lazy(() => import('./pages/Suppliers'));
 const Purchases = lazy(() => import('./pages/Purchases'));
 const PurchaseOrders = lazy(() => import('./pages/PurchaseOrders'));
+const LicenseManagement = lazy(() => import('./pages/admin/LicenseManagement'));
+const TenantManagement = lazy(() => import('./pages/admin/TenantManagement'));
 
 // Componente de loading global
 const PageLoader = () => (
@@ -79,27 +82,27 @@ function App() {
           <Route
             path="/inventory"
             element={
-              <PrivateRoute>
+              <PanelRoute panel="inventory">
                 <Inventory />
-              </PrivateRoute>
+              </PanelRoute>
             }
           />
           
           <Route
             path="/pos"
             element={
-              <PrivateRoute>
+              <PanelRoute panel="pos">
                 <POS />
-              </PrivateRoute>
+              </PanelRoute>
             }
           />
           
           <Route
             path="/sales"
             element={
-              <PrivateRoute>
+              <PanelRoute panel="sales">
                 <Sales />
-              </PrivateRoute>
+              </PanelRoute>
             }
           />
           
@@ -108,54 +111,54 @@ function App() {
           <Route
             path="/reports"
             element={
-              <PrivateRoute>
+              <PanelRoute panel="reports">
                 <Reports />
-              </PrivateRoute>
+              </PanelRoute>
             }
           />
           
           <Route
             path="/expenses"
             element={
-              <PrivateRoute>
+              <PanelRoute panel="expenses">
                 <Expenses />
-              </PrivateRoute>
+              </PanelRoute>
             }
           />
           
           <Route
             path="/returns"
             element={
-              <PrivateRoute>
+              <PanelRoute panel="returns">
                 <Returns />
-              </PrivateRoute>
+              </PanelRoute>
             }
           />
           
           <Route
             path="/suppliers"
             element={
-              <PrivateRoute>
+              <PanelRoute panel="suppliers">
                 <Suppliers />
-              </PrivateRoute>
+              </PanelRoute>
             }
           />
           
           <Route
             path="/purchases"
             element={
-              <PrivateRoute>
+              <PanelRoute panel="purchases">
                 <Purchases />
-              </PrivateRoute>
+              </PanelRoute>
             }
           />
 
           <Route
             path="/purchase-orders"
             element={
-              <PrivateRoute>
+              <PanelRoute panel="purchase-orders">
                 <PurchaseOrders />
-              </PrivateRoute>
+              </PanelRoute>
             }
           />
           
@@ -164,6 +167,24 @@ function App() {
             element={
               <AdminRoute>
                 <Settings />
+              </AdminRoute>
+            }
+          />
+
+          <Route
+            path="/license"
+            element={
+              <AdminRoute>
+                <LicenseManagement />
+              </AdminRoute>
+            }
+          />
+
+          <Route
+            path="/tenant-management"
+            element={
+              <AdminRoute>
+                <TenantManagement />
               </AdminRoute>
             }
           />

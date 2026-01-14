@@ -10,9 +10,11 @@ const {
   getProfitMargins
 } = require('../controllers/reportController');
 const { protect } = require('../middleware/auth');
+const { tenantFilter } = require('../middleware/tenantFilter');
 
-// Todas las rutas requieren autenticación
+// Todas las rutas requieren autenticación y filtrado por tenant
 router.use(protect);
+router.use(tenantFilter);
 
 router.get('/dashboard', getDashboard);
 router.get('/products/top-selling', getTopSellingProducts);

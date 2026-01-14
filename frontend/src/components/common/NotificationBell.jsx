@@ -3,13 +3,18 @@ import { Bell, AlertCircle, X, Package } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import axios from '../../api/axios';
 import toast from 'react-hot-toast';
+import useAuthStore from '../../store/authStore';
 
 export default function NotificationBell() {
+  const { user } = useAuthStore();
   const [lowStockProducts, setLowStockProducts] = useState([]);
   const [showNotifications, setShowNotifications] = useState(false);
   const [hasChecked, setHasChecked] = useState(false);
 
   useEffect(() => {
+    // Superadmin no verifica stock
+    if (user?.role === 'superadmin') return;
+    
     checkLowStock();
     // Verificar cada 5 minutos
     const interval = setInterval(checkLowStock, 5 * 60 * 1000);

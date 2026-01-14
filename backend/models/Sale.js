@@ -1,6 +1,12 @@
 const mongoose = require('mongoose');
 
 const SaleSchema = new mongoose.Schema({
+  tenantId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Tenant',
+    required: true,
+    index: true
+  },
   ticketId: {
     type: String,
     unique: true,

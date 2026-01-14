@@ -41,7 +41,8 @@ const openCashRegister = async (req, res) => {
     // Crear nueva caja
     const cashRegister = new CashRegister({
       cashierId: req.user.userId,
-      openingAmount: parseFloat(openingAmount)
+      openingAmount: parseFloat(openingAmount),
+      tenantId: req.user.tenantId
     });
 
     await cashRegister.save();

@@ -1,6 +1,12 @@
 const mongoose = require('mongoose');
 
 const CashRegisterSchema = new mongoose.Schema({
+  tenantId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Tenant',
+    required: true,
+    index: true
+  },
   // Estado de la caja
   status: {
     type: String,

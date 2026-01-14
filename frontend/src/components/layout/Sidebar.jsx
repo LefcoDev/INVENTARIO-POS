@@ -1,31 +1,39 @@
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Package, ShoppingCart, FileText, BarChart3, TrendingDown, RotateCcw, Building2, PackagePlus, Settings } from 'lucide-react';
+import { LayoutDashboard, Package, ShoppingCart, FileText, BarChart3, TrendingDown, RotateCcw, Building2, PackagePlus, Settings, Shield, Users } from 'lucide-react';
 import useAuthStore from '../../store/authStore';
 import axios from '../../api/axios';
 import { useEffect, useState } from 'react';
 
 export default function Sidebar() {
   const location = useLocation();
-  const { user } = useAuthStore();
+  const { user, tenant } = useAuthStore();
   const [lowStockCount, setLowStockCount] = useState(0);
 
   const menuItems = [
-    { key: 'dashboard', path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { key: 'pos', path: '/pos', label: 'Punto de Venta', icon: ShoppingCart },
-    { key: 'inventory', path: '/inventory', label: 'Inventario', icon: Package },
-    { key: 'sales', path: '/sales', label: 'Historial Ventas', icon: FileText },
-    { key: 'returns', path: '/returns', label: 'Devoluciones', icon: RotateCcw },
-    { key: 'suppliers', path: '/suppliers', label: 'Proveedores', icon: Building2 },
-    { key: 'purchases', path: '/purchases', label: 'Compras', icon: PackagePlus },
-    { key: 'expenses', path: '/expenses', label: 'Gastos', icon: TrendingDown },
-    { key: 'reports', path: '/reports', label: 'Reportes', icon: BarChart3 },
-    { key: 'settings', path: '/settings', label: 'Configuración', icon: Settings }
+    { key: 'dashboard', path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, moduleKey: 'sales' },
+    { key: 'pos', path: '/pos', label: 'Punto de Venta', icon: ShoppingCart, moduleKey: 'sales' },
+    { key: 'inventory', path: '/inventory', label: 'Inventario', icon: Package, moduleKey: 'inventory' },
+    { key: 'sales', path: '/sales', label: 'Historial Ventas', icon: FileText, moduleKey: 'sales' },
+    { key: 'returns', path: '/returns', label: 'Devoluciones', icon: RotateCcw, moduleKey: 'returns' },
+    { key: 'suppliers', path: '/suppliers', label: 'Proveedores', icon: Building2, moduleKey: 'suppliers' },
+    { key: 'purchases', path: '/purchases', label: 'Compras', icon: PackagePlus, moduleKey: 'purchase_orders' },
+    { key: 'expenses', path: '/expenses', label: 'Gastos', icon: TrendingDown, moduleKey: 'expenses' },
+    { key: 'reports', path: '/reports', label: 'Reportes', icon: BarChart3, moduleKey: 'advanced_reports' },
+    { key: 'settings', path: '/settings', label: 'Configuración', icon: Settings },
+    { key: 'tenant-management', path: '/tenant-management', label: 'Gestión de Cuentas', icon: Users, superAdminOnly: true },
+    { key: 'license', path: '/license', label: 'Licencias', icon: Shield, superAdminOnly: true }
   ];
 
   const [orderedItems, setOrderedItems] = useState(menuItems);
 
   useEffect(() => {
     let mounted = true;
+    
+    // Superadmin no necesita cargar configuración ni stock
+    if (user?.role === 'superadmin') {
+      setOrderedItems(menuItems);
+      return;
+    }
     
     const fetchOrder = async () => {
       try {
@@ -73,17 +81,41 @@ export default function Sidebar() {
       window.removeEventListener('sidebarOrderUpdated', onUpdate);
       window.removeEventListener('stockUpdated', onStockUpdate);
     };
-  }, []);
+  }, [tenant]); // Re-ejecutar cuando cambie el tenant
 
-  // Filtrar menú según rol/panels del usuario
+  // Filtrar menú según rol y módulos del tenant
   const filteredMenu = menuItems.filter((item) => {
     if (!user) return false;
-    if (user.role === 'admin') return true;
-    // if user has explicit panels list, only show those
+    
+    // Superadmin ve Licencias y Gestión de Cuentas
+    if (user.role === 'superadmin') {
+      return item.key === 'license' || item.key === 'tenant-management';
+    }
+    
+    // Solo superadmin puede ver items marcados como superAdminOnly
+    if (item.superAdminOnly) {
+      return false;
+    }
+    
+    // Verificar módulos del tenant si el item tiene moduleKey
+    if (item.moduleKey && tenant && tenant.modules) {
+      const module = tenant.modules[item.moduleKey];
+      if (!module || !module.enabled) {
+        return false;
+      }
+    }
+    
+    // Si el usuario tiene panels definidos (admin o usuario normal), respetarlos
     if (Array.isArray(user.panels) && user.panels.length > 0) {
       return user.panels.includes(item.key);
     }
-    // default for non-admins without panels: show dashboard and pos
+    
+    // Si es admin sin panels definidos, mostrar todo (excepto superAdminOnly)
+    if (user.role === 'admin') {
+      return true;
+    }
+    
+    // Para otros usuarios sin panels: solo dashboard y pos
     return ['dashboard', 'pos'].includes(item.key);
   });
 

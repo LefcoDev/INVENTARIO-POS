@@ -2,6 +2,12 @@ const mongoose = require('mongoose');
 const { validarRut } = require('../utils/rutValidator');
 
 const businessSettingsSchema = new mongoose.Schema({
+  tenantId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Tenant',
+    default: null,
+    index: true
+  },
   // Información de la empresa
   businessName: {
     type: String,

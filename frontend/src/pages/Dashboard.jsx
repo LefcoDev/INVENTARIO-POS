@@ -3,6 +3,7 @@ import Card from '../components/common/Card';
 import { Package, ShoppingCart, AlertCircle, TrendingUp, DollarSign, Calendar, Wallet, Bell } from 'lucide-react';
 import { formatCLP } from '../utils/formatters';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import axios from '../api/axios';
 import toast from 'react-hot-toast';
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
@@ -22,6 +23,11 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    // Superadmin no carga datos del dashboard
+    if (user?.role === 'superadmin') {
+      setLoading(false);
+      return;
+    }
     fetchDashboardData();
   }, []);
 
@@ -173,18 +179,38 @@ export default function Dashboard() {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold text-slate-900">Dashboard</h1>
-          <button
-            onClick={fetchDashboardData}
-            className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors"
-          >
-            Actualizar
-          </button>
+          {user?.role !== 'superadmin' && (
+            <button
+              onClick={fetchDashboardData}
+              className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors"
+            >
+              Actualizar
+            </button>
+          )}
         </div>
 
-        {/* Panel de actividad en tiempo real para ADMIN */}
-        {user?.role === 'ADMIN' && (
-          <RealTimeActivity />
+        {/* Mensaje para Superadmin */}
+        {user?.role === 'superadmin' && (
+          <div className="bg-blue-50 border border-blue-200 rounded-lg p-6">
+            <h2 className="text-xl font-semibold text-blue-800 mb-2">Bienvenido, Superadministrador</h2>
+            <p className="text-blue-700 mb-4">
+              Como superadministrador, puedes gestionar las licencias y crear nuevos clientes para el sistema POS.
+            </p>
+            <div className="flex gap-4">
+              <Link to="/license" className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700">
+                Gestionar Licencias
+              </Link>
+            </div>
+          </div>
         )}
+
+        {/* Dashboard normal para otros usuarios */}
+        {user?.role !== 'superadmin' && (
+          <>
+            {/* Panel de actividad en tiempo real para ADMIN */}
+            {user?.role === 'ADMIN' && (
+              <RealTimeActivity />
+            )}
 
         {/* Cards de Métricas */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -430,6 +456,8 @@ export default function Dashboard() {
             </Card>
           )}
         </div>
+        </>
+        )}
       </div>
     </Layout>
   );

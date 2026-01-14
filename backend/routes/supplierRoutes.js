@@ -1,12 +1,18 @@
 const express = require('express');
 const router = express.Router();
 const supplierController = require('../controllers/supplierController');
-const { protect } = require('../middleware/auth');
+const { protect, validateRole } = require('../middleware/auth');
+const { validateFeature } = require('../middleware/validateFeature');
+const { tenantFilter } = require('../middleware/tenantFilter');
 
-router.get('/', protect, supplierController.getSuppliers);
-router.get('/:id', protect, supplierController.getSupplierById);
-router.post('/', protect, supplierController.createSupplier);
-router.put('/:id', protect, supplierController.updateSupplier);
-router.delete('/:id', protect, supplierController.deleteSupplier);
+router.use(protect);
+router.use(tenantFilter);
+router.use(validateFeature('suppliers'));
+
+router.get('/', supplierController.getSuppliers);
+router.get('/:id', supplierController.getSupplierById);
+router.post('/', validateRole('admin', 'superadmin'), supplierController.createSupplier);
+router.put('/:id', validateRole('admin', 'superadmin'), supplierController.updateSupplier);
+router.delete('/:id', validateRole('admin', 'superadmin'), supplierController.deleteSupplier);
 
 module.exports = router;

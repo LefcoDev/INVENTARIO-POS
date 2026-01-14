@@ -39,7 +39,8 @@ exports.createExpense = async (req, res) => {
       description,
       date: date || Date.now(),
       cashRegisterId,
-      receipt
+      receipt,
+      tenantId: req.user.tenantId
     });
 
     await expense.save();

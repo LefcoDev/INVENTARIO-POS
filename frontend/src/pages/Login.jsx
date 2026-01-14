@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LogIn } from 'lucide-react';
 import useAuthStore from '../store/authStore';
@@ -6,11 +6,23 @@ import Input from '../components/common/Input';
 import Button from '../components/common/Button';
 import toast from 'react-hot-toast';
 
+const REMEMBER_EMAIL_KEY = 'pos_remember_email';
+
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(false);
   const { login, isLoading } = useAuthStore();
   const navigate = useNavigate();
+
+  // Cargar email guardado al montar el componente
+  useEffect(() => {
+    const savedEmail = localStorage.getItem(REMEMBER_EMAIL_KEY);
+    if (savedEmail) {
+      setEmail(savedEmail);
+      setRememberMe(true);
+    }
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -23,10 +35,33 @@ export default function Login() {
     const result = await login(email, password);
 
     if (result.success) {
+      // Guardar o eliminar email según checkbox
+      if (rememberMe) {
+        localStorage.setItem(REMEMBER_EMAIL_KEY, email);
+      } else {
+        localStorage.removeItem(REMEMBER_EMAIL_KEY);
+      }
+
       toast.success('Sesión iniciada exitosamente');
-      navigate('/dashboard');
+      // Redirigir según el rol
+      const userRole = result.user?.role || 'cajero';
+      if (userRole === 'superadmin') {
+        navigate('/license');
+      } else {
+        navigate('/dashboard');
+      }
     } else {
       toast.error(result.message);
+    }
+  };
+
+  const handleRememberMeChange = (e) => {
+    const checked = e.target.checked;
+    setRememberMe(checked);
+    
+    // Si desmarca, eliminar email guardado inmediatamente
+    if (!checked) {
+      localStorage.removeItem(REMEMBER_EMAIL_KEY);
     }
   };
 
@@ -66,6 +101,23 @@ export default function Login() {
             autoComplete="current-password"
             disabled={isLoading}
           />
+
+          <div className="flex items-center">
+            <input
+              id="remember-me"
+              type="checkbox"
+              checked={rememberMe}
+              onChange={handleRememberMeChange}
+              disabled={isLoading}
+              className="h-4 w-4 text-primary border-slate-300 rounded focus:ring-2 focus:ring-primary focus:ring-offset-0 cursor-pointer disabled:opacity-50"
+            />
+            <label
+              htmlFor="remember-me"
+              className="ml-2 block text-sm text-slate-700 cursor-pointer select-none"
+            >
+              Recordar mi cuenta
+            </label>
+          </div>
 
           <Button
             type="submit"

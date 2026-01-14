@@ -64,6 +64,7 @@ exports.importProducts = async (req, res) => {
           stock: parseInt(row.stock || 0),
           minStock: parseInt(row.stockMinimo || 5),
           createdBy: req.user.userId,
+          tenantId: req.user.tenantId,
         });
 
         await product.save();

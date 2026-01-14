@@ -8,9 +8,11 @@ const {
 } = require('../controllers/categoryController');
 const { protect } = require('../middleware/auth');
 const { validateRole } = require('../middleware/validateRole');
+const { tenantFilter } = require('../middleware/tenantFilter');
 
-// Todas las rutas requieren autenticación
+// Todas las rutas requieren autenticación y filtrado por tenant
 router.use(protect);
+router.use(tenantFilter);
 
 router.route('/')
   .get(getCategories)

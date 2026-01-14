@@ -1,4 +1,5 @@
 const User = require('../models/User');
+const Tenant = require('../models/Tenant');
 const bcrypt = require('bcryptjs');
 const generateToken = require('../utils/generateToken');
 
@@ -21,9 +22,27 @@ const login = async (req, res) => {
       return res.status(401).json({ message: 'Credenciales inválidas' });
     }
 
-    // Verificar si está activo
+    // Verificar si el usuario está activo
     if (!user.isActive) {
       return res.status(401).json({ message: 'Usuario desactivado' });
+    }
+
+    // Verificar si el tenant está activo (solo para usuarios con tenant)
+    if (user.tenantId && user.role !== 'superadmin') {
+      const tenant = await Tenant.findById(user.tenantId);
+      
+      if (!tenant) {
+        return res.status(403).json({ 
+          message: 'Empresa no encontrada. Contacte al administrador.' 
+        });
+      }
+
+      if (!tenant.isActive) {
+        return res.status(403).json({ 
+          message: 'Su cuenta empresarial está bloqueada. Contacte al administrador del sistema.',
+          accountBlocked: true
+        });
+      }
     }
 
     // Verificar contraseña
@@ -37,8 +56,8 @@ const login = async (req, res) => {
     user.lastLogin = Date.now();
     await user.save();
 
-    // Generar token
-    const token = generateToken(user._id, user.email, user.role);
+    // Generar token con tenantId
+    const token = generateToken(user._id, user.email, user.role, user.tenantId);
 
     res.json({
       token,
@@ -47,6 +66,7 @@ const login = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        tenantId: user.tenantId,
         panels: user.panels || []
       }
     });
@@ -108,6 +128,12 @@ const verify = async (req, res) => {
       return res.status(404).json({ message: 'Usuario no encontrado' });
     }
 
+    // Obtener tenant con módulos si el usuario tiene uno
+    let tenant = null;
+    if (user.tenantId) {
+      tenant = await Tenant.findById(user.tenantId).select('name businessName modules isActive');
+    }
+
     res.json({
       valid: true,
       user: {
@@ -116,7 +142,14 @@ const verify = async (req, res) => {
         email: user.email,
         role: user.role,
         panels: user.panels || []
-      }
+      },
+      tenant: tenant ? {
+        id: tenant._id,
+        name: tenant.name,
+        businessName: tenant.businessName,
+        modules: tenant.modules,
+        isActive: tenant.isActive
+      } : null
     });
   } catch (error) {
     res.status(500).json({ message: 'Error en el servidor', error: error.message });
@@ -128,7 +161,14 @@ const verify = async (req, res) => {
 // @access  Private/Admin
 const getUsers = async (req, res) => {
   try {
-    const users = await User.find().select('-password').sort({ createdAt: -1 });
+    let query = {};
+    
+    // Si no es superadmin, filtrar por tenantId
+    if (!req.isSuperAdmin && req.tenantId) {
+      query.tenantId = req.tenantId;
+    }
+    
+    const users = await User.find(query).select('-password').sort({ createdAt: -1 });
     res.json(users);
   } catch (error) {
     res.status(500).json({ message: 'Error en el servidor', error: error.message });

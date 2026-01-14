@@ -34,7 +34,8 @@ exports.getBusinessSettings = async (req, res) => {
           'reports',
           'settings'
         ],
-        isActive: true
+        isActive: true,
+        tenantId: req.user.tenantId
       });
     }
     
@@ -94,7 +95,8 @@ exports.updateBusinessSettings = async (req, res) => {
           'reports',
           'settings'
         ],
-        isActive: true
+        isActive: true,
+        tenantId: req.user.tenantId
       });
     } else {
       // Actualizar configuración existente

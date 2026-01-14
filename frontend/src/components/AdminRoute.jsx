@@ -25,7 +25,10 @@ export default function AdminRoute({ children }) {
 
   if (!isAuthenticated) return <Navigate to="/login" replace />;
 
-  if (!user || user.role !== 'admin') return <Navigate to="/dashboard" replace />;
+  // Permitir acceso a admin y superadmin
+  if (!user || (user.role !== 'admin' && user.role !== 'superadmin')) {
+    return <Navigate to="/dashboard" replace />;
+  }
 
   return children;
 }

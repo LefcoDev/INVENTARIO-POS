@@ -10,6 +10,12 @@ const itemSchema = new mongoose.Schema({
 });
 
 const purchaseOrderSchema = new mongoose.Schema({
+  tenantId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Tenant',
+    required: true,
+    index: true
+  },
   supplier: { type: mongoose.Schema.Types.ObjectId, ref: 'Supplier', required: true },
   status: { type: String, enum: ['DRAFT','OPEN','RECEIVED','CANCELLED'], default: 'DRAFT' },
   items: [itemSchema],

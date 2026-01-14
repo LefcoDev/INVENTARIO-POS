@@ -4,6 +4,14 @@ const socketEvents = require('../utils/socketEvents');
 const fs = require('fs');
 const path = require('path');
 
+// Helper para agregar filtro de tenant a queries
+const addTenantFilter = (query, req) => {
+  if (!req.isSuperAdmin && req.tenantId) {
+    query.tenantId = req.tenantId;
+  }
+  return query;
+};
+
 // @desc    Obtener todos los productos con filtros
 // @route   GET /api/products
 // @access  Private
@@ -12,6 +20,11 @@ const getProducts = async (req, res) => {
     const { page = 1, limit = 20, search = '', category = '', lowStock = '', location = '' } = req.query;
 
     const query = { isActive: true };
+    
+    // Filtrar por tenant (aislamiento de datos)
+    if (!req.isSuperAdmin && req.tenantId) {
+      query.tenantId = req.tenantId;
+    }
 
     // Filtro de búsqueda por nombre o SKU
     if (search) {
@@ -67,7 +80,8 @@ const searchProducts = async (req, res) => {
     const q = (req.query.q || '').trim();
     if (!q) return res.json({ products: [] });
     const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    const products = await Product.find({
+    
+    const query = {
       isActive: true,
       $or: [
         { name: { $regex: regex } },
@@ -75,7 +89,14 @@ const searchProducts = async (req, res) => {
         { barcode: { $regex: regex } },
         { altBarcodes: { $elemMatch: { $regex: regex } } }
       ]
-    })
+    };
+    
+    // Filtrar por tenant
+    if (!req.isSuperAdmin && req.tenantId) {
+      query.tenantId = req.tenantId;
+    }
+    
+    const products = await Product.find(query)
       .select('name sku barcode altBarcodes cost stock location')
       .limit(25)
       .sort({ name: 1 });
@@ -91,7 +112,10 @@ const searchProducts = async (req, res) => {
 // @access  Private
 const getProductById = async (req, res) => {
   try {
-    const product = await Product.findById(req.params.id);
+    const query = { _id: req.params.id };
+    addTenantFilter(query, req);
+    
+    const product = await Product.findOne(query);
 
     if (!product) {
       return res.status(404).json({ message: 'Producto no encontrado' });
@@ -113,31 +137,41 @@ const getProductBySku = async (req, res) => {
 
     const skuOrBarcode = raw;
     // Try SKU (uppercase) first
-    let product = await Product.findOne({ sku: skuOrBarcode.toUpperCase(), isActive: true });
+    let query = { sku: skuOrBarcode.toUpperCase(), isActive: true };
+    addTenantFilter(query, req);
+    let product = await Product.findOne(query);
     if (!product) {
         // Try exact barcode
-        product = await Product.findOne({ barcode: skuOrBarcode, isActive: true });
+        query = { barcode: skuOrBarcode, isActive: true };
+        addTenantFilter(query, req);
+        product = await Product.findOne(query);
     }
     if (!product) {
       // Try digits-only variant
       const digits = skuOrBarcode.replace(/\D+/g, '');
       if (digits) {
-          product = await Product.findOne({ barcode: digits, isActive: true });
+          query = { barcode: digits, isActive: true };
+          addTenantFilter(query, req);
+          product = await Product.findOne(query);
       }
     }
       // try altBarcodes exact match
       if (!product) {
-        product = await Product.findOne({ altBarcodes: skuOrBarcode, isActive: true });
+        query = { altBarcodes: skuOrBarcode, isActive: true };
+        addTenantFilter(query, req);
+        product = await Product.findOne(query);
       }
     // If still not found, try a regex substring search on sku or barcode
     if (!product) {
       try {
         const escaped = skuOrBarcode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const regex = new RegExp(escaped, 'i');
-        product = await Product.findOne({
+        query = {
           isActive: true,
           $or: [ { sku: { $regex: regex } }, { barcode: { $regex: regex } }, { altBarcodes: { $elemMatch: { $regex: regex } } } ]
-        });
+        };
+        addTenantFilter(query, req);
+        product = await Product.findOne(query);
       } catch (e) {
         // ignore regex errors
       }
@@ -165,15 +199,17 @@ const createProduct = async (req, res) => {
       return res.status(400).json({ message: 'Por favor complete todos los campos obligatorios' });
     }
 
-    // Verificar si el SKU ya existe
-    const skuExists = await Product.findOne({ sku: sku.toUpperCase() });
+    // Verificar si el SKU ya existe en el mismo tenant
+    const skuQuery = { sku: sku.toUpperCase() };
+    addTenantFilter(skuQuery, req);
+    const skuExists = await Product.findOne(skuQuery);
 
     if (skuExists) {
       return res.status(400).json({ message: 'El SKU ya existe' });
     }
 
     // Crear producto
-    const product = await Product.create({
+    const productData = {
       name,
       sku: sku.toUpperCase(),
       barcode: barcode ? String(barcode).trim() : undefined,
@@ -186,19 +222,32 @@ const createProduct = async (req, res) => {
       location: location || 'TIENDA',
       image: image || undefined,
       createdBy: req.user.userId
-    });
+    };
+    
+    // Asignar tenantId si no es superadmin
+    if (!req.isSuperAdmin && req.tenantId) {
+      productData.tenantId = req.tenantId;
+    }
+    
+    const product = await Product.create(productData);
 
     // Registrar movimiento de stock inicial si hay stock
     if (product.stock > 0) {
-      await StockMovement.create({
+      const movementData = {
         product: product._id,
         type: 'INICIAL',
         quantity: product.stock,
         previousStock: 0,
         newStock: product.stock,
         reason: 'Stock inicial al crear producto',
-        user: req.user.userId,
-      });
+        user: req.user.userId
+      };
+      
+      if (!req.isSuperAdmin && req.tenantId) {
+        movementData.tenantId = req.tenantId;
+      }
+      
+      await StockMovement.create(movementData);
     }
 
     // Emitir evento de socket
@@ -220,7 +269,9 @@ const updateProduct = async (req, res) => {
   try {
     const { name, category, price, cost, minStock, location, barcode, altBarcodes } = req.body;
 
-    const product = await Product.findById(req.params.id);
+    const query = { _id: req.params.id };
+    addTenantFilter(query, req);
+    const product = await Product.findOne(query);
 
     if (!product) {
       return res.status(404).json({ message: 'Producto no encontrado' });
@@ -261,7 +312,9 @@ const adjustStock = async (req, res) => {
       return res.status(400).json({ message: 'Stock inválido' });
     }
 
-    const product = await Product.findById(req.params.id);
+    const query = { _id: req.params.id };
+    addTenantFilter(query, req);
+    const product = await Product.findOne(query);
 
     if (!product) {
       return res.status(404).json({ message: 'Producto no encontrado' });
@@ -282,6 +335,7 @@ const adjustStock = async (req, res) => {
       newStock,
       reason: reason || 'Ajuste manual desde inventario',
       user: req.user.userId,
+      tenantId: req.user.tenantId,
     });
 
     // Emitir evento de socket
@@ -307,7 +361,9 @@ const adjustStock = async (req, res) => {
 // @access  Private
 const deleteProduct = async (req, res) => {
   try {
-    const product = await Product.findById(req.params.id);
+    const query = { _id: req.params.id };
+    addTenantFilter(query, req);
+    const product = await Product.findOne(query);
 
     if (!product) {
       return res.status(404).json({ message: 'Producto no encontrado' });
@@ -370,10 +426,13 @@ const activateProduct = async (req, res) => {
 // @access  Private
 const getLowStockProducts = async (req, res) => {
   try {
-    const products = await Product.find({
+    const query = {
       $expr: { $lte: ['$stock', '$minStock'] },
       isActive: true
-    })
+    };
+    addTenantFilter(query, req);
+    
+    const products = await Product.find(query)
     .select('name sku stock minStock category')
     .sort({ stock: 1 })
     .limit(50);
@@ -392,7 +451,9 @@ const getLowStockProducts = async (req, res) => {
 // @access  Private
 const uploadProductImage = async (req, res) => {
   try {
-    const product = await Product.findById(req.params.id);
+    const query = { _id: req.params.id };
+    addTenantFilter(query, req);
+    const product = await Product.findOne(query);
     
     if (!product) {
       return res.status(404).json({ message: 'Producto no encontrado' });
@@ -429,7 +490,9 @@ const uploadProductImage = async (req, res) => {
 // @access  Private
 const deleteProductImage = async (req, res) => {
   try {
-    const product = await Product.findById(req.params.id);
+    const query = { _id: req.params.id };
+    addTenantFilter(query, req);
+    const product = await Product.findOne(query);
     
     if (!product) {
       return res.status(404).json({ message: 'Producto no encontrado' });

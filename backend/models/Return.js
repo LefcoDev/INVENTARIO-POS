@@ -25,8 +25,12 @@ const returnItemSchema = new mongoose.Schema({
   }
 });
 
-const returnSchema = new mongoose.Schema({
-  saleId: {
+const returnSchema = new mongoose.Schema({  tenantId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Tenant',
+    required: true,
+    index: true
+  },  saleId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Sale',
     required: true

@@ -29,6 +29,8 @@ const supplierRoutes = require('./routes/supplierRoutes');
 const purchaseRoutes = require('./routes/purchaseRoutes');
 const purchaseOrderRoutes = require('./routes/purchaseOrders');
 const businessSettingsRoutes = require('./routes/businessSettingsRoutes');
+const licenseRoutes = require('./routes/license');
+const tenantRoutes = require('./routes/tenants');
 
 // Conectar a la base de datos
 connectDB().then(() => {
@@ -87,6 +89,8 @@ app.use('/api/auth/login', loginLimiter);
 app.use('/api', apiLimiter);
 
 app.use('/api/auth', authRoutes);
+app.use('/api/license', licenseRoutes);
+app.use('/api/tenants', tenantRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/sales', saleRoutes);
 app.use('/api/categories', categoryRoutes);

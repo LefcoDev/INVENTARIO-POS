@@ -28,8 +28,15 @@ const UserSchema = new mongoose.Schema({
   },
   role: {
     type: String,
-    enum: ['admin', 'cajero'],
+    enum: ['superadmin', 'admin', 'cajero'],
     default: 'cajero'
+  },
+  // Tenant al que pertenece el usuario (null para superadmin)
+  tenantId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Tenant',
+    default: null,
+    index: true
   },
   // Panels/permissions: list of allowed sidebar panel keys
   panels: {

@@ -6,6 +6,7 @@ import Input from '../components/common/Input';
 import Modal from '../components/common/Modal';
 import BarcodeScanner from '../components/common/BarcodeScanner';
 import { useSocket } from '../context/SocketProvider';
+import useAuthStore from '../store/authStore';
 import Barcode from 'react-barcode';
 import { Plus, Search, Edit, Trash2, AlertCircle, CheckCircle, Shuffle, Tag, Barcode as BarcodeIcon, Printer, Camera, Upload, Download, FileText, History, Image as ImageIcon, X } from 'lucide-react';
 import { formatCLP } from '../utils/formatters';
@@ -14,6 +15,8 @@ import toast from 'react-hot-toast';
 
 export default function Inventory() {
   const { socket, connected } = useSocket();
+  const { user } = useAuthStore();
+  const isAdminOrSuper = user?.role === 'admin' || user?.role === 'superadmin';
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -65,9 +68,12 @@ export default function Inventory() {
   useEffect(() => {
     fetchProducts();
     fetchCategories();
-    fetchPoSuggestions();
-    fetchSuppliers();
-  }, [search, category, location]);
+    // Solo cargar sugerencias de compra y proveedores si el usuario está cargado Y es admin o superadmin
+    if (user && isAdminOrSuper) {
+      fetchPoSuggestions();
+      fetchSuppliers();
+    }
+  }, [search, category, location, user, isAdminOrSuper]);
 
   // Listener para eventos de socket en tiempo real
   useEffect(() => {
@@ -479,6 +485,9 @@ export default function Inventory() {
   const [suppliers, setSuppliers] = useState([]);
 
   const fetchSuppliers = async () => {
+    // Solo admin y superadmin pueden acceder a proveedores
+    if (!isAdminOrSuper) return;
+    
     try {
       const resp = await axios.get('/suppliers');
       // API may return { suppliers: [...] } or direct array
@@ -545,13 +554,19 @@ export default function Inventory() {
   const poDraftTotal = poDraftItems.reduce((acc, it) => acc + (Number(it.quantity || 0) * Number(it.unitCost || 0)), 0);
 
   const fetchPoSuggestions = async () => {
+    // Solo admin y superadmin pueden acceder a sugerencias de órdenes de compra
+    if (!isAdminOrSuper) return;
+    
     try {
       setLoadingPoSuggestions(true);
       const resp = await axios.get('/purchase-orders/suggestions');
       setPoSuggestions(resp.data.suggestions || []);
     } catch (err) {
       console.error('Error fetching PO suggestions', err);
-      toast.error('No se pudieron obtener sugerencias de compra');
+      // No mostrar toast de error si es por permisos
+      if (err.response?.status !== 403) {
+        toast.error('No se pudieron obtener sugerencias de compra');
+      }
     } finally {
       setLoadingPoSuggestions(false);
     }

@@ -149,7 +149,8 @@ const createSale = async (req, res) => {
       totalAmount,
       paymentMethod,
       amountPaid: paymentMethod === 'EFECTIVO' ? Number(amountPaid) : totalAmount,
-      change
+      change,
+      tenantId: req.user.tenantId
     });
 
     await sale.save();
@@ -165,7 +166,8 @@ const createSale = async (req, res) => {
           newStock: u.newStock,
           reason: `Venta ${sale._id}`,
           reference: String(sale._id),
-          user: req.user.userId
+          user: req.user.userId,
+          tenantId: req.user.tenantId
         });
       }
     } catch (mvErr) {
@@ -289,7 +291,9 @@ const voidSale = async (req, res) => {
           previousStock: previousStock,
           newStock: product.stock,
           reason: `Cancelación de venta ${sale.ticketId}: ${reason}`,
-          user: req.user.userId
+          user: req.user.userId,
+          tenantId: req.user.tenantId,
+          tenantId: req.user.tenantId
         });
       }
     }

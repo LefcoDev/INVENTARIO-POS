@@ -8,9 +8,11 @@ const {
 } = require('../controllers/saleController');
 const { protect } = require('../middleware/auth');
 const { validateSale, validateDateRange } = require('../middleware/validators');
+const { tenantFilter } = require('../middleware/tenantFilter');
 
-// Todas las rutas requieren autenticación
+// Todas las rutas requieren autenticación y filtrado por tenant
 router.use(protect);
+router.use(tenantFilter);
 
 router.route('/')
   .post(validateSale, createSale)

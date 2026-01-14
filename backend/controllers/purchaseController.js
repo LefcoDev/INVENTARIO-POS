@@ -307,7 +307,8 @@ exports.createPODraft = async (req, res) => {
       items: poItems, 
       total, 
       notes, 
-      createdBy: req.user && req.user.userId 
+      createdBy: req.user && req.user.userId,
+      tenantId: req.user && req.user.tenantId
     });
 
     // Emitir evento de socket
@@ -378,7 +379,8 @@ exports.receivePOById = async (req, res) => {
           previousStock: previous,
           newStock: product.stock,
           reason: `Recepción PO ${po._id}`,
-          user: req.user && req.user.userId
+          user: req.user && req.user.userId,
+          tenantId: req.user && req.user.tenantId
         });
       } catch (err) {
         console.warn('Failed to create StockMovement for received PO:', err.message);

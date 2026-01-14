@@ -25,6 +25,7 @@ const {
 } = require('../controllers/importController');
 const { protect } = require('../middleware/auth');
 const { validateProduct, validateMongoId } = require('../middleware/validators');
+const { tenantFilter } = require('../middleware/tenantFilter');
 
 // Configurar multer para archivos en memoria (Excel)
 const uploadMemory = multer({ storage: multer.memoryStorage() });
@@ -56,8 +57,9 @@ const uploadImage = multer({
   }
 });
 
-// Todas las rutas requieren autenticación
+// Todas las rutas requieren autenticación y filtrado por tenant
 router.use(protect);
+router.use(tenantFilter);
 
 router.route('/')
   .get(getProducts)

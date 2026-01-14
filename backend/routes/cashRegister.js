@@ -7,9 +7,11 @@ const {
   getCashRegisterHistory
 } = require('../controllers/cashRegisterController');
 const { protect } = require('../middleware/auth');
+const { tenantFilter } = require('../middleware/tenantFilter');
 
-// Todas las rutas requieren autenticación
+// Todas las rutas requieren autenticación y filtrado por tenant
 router.use(protect);
+router.use(tenantFilter);
 
 router.post('/open', openCashRegister);
 router.post('/close', closeCashRegister);
